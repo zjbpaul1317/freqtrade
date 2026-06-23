@@ -2833,6 +2833,32 @@ def test_time_pair_generator_refresh_pairlist(mocker, default_conf, dynamic_pair
         assert refresh_mock.call_count == 0
 
 
+def test_time_pair_generator_sets_slice_date_before_dynamic_pairlist_refresh(mocker, default_conf):
+    patch_exchange(mocker)
+    default_conf["enable_dynamic_pairlist"] = True
+    backtesting = Backtesting(default_conf)
+    backtesting._set_strategy(backtesting.strategylist[0])
+
+    observed_dates = []
+
+    def mock_refresh(self, **kwargs):
+        observed_dates.append(backtesting.dataprovider.current_backtest_date())
+
+    mocker.patch("freqtrade.plugins.pairlistmanager.PairListManager.refresh_pairlist", mock_refresh)
+
+    start_date = datetime(2025, 1, 1, 0, 0, tzinfo=UTC)
+    end_date = start_date + timedelta(minutes=10)
+    pairs = default_conf["exchange"]["pair_whitelist"]
+    data = {pair: [] for pair in pairs}
+
+    list(backtesting.time_pair_generator(start_date, end_date, pairs, data))
+
+    assert observed_dates == [
+        datetime(2025, 1, 1, 0, 5, tzinfo=UTC),
+        datetime(2025, 1, 1, 0, 10, tzinfo=UTC),
+    ]
+
+
 @pytest.mark.parametrize("dynamic_pairlist", [True, False])
 def test_time_pair_generator_open_trades_first(mocker, default_conf, dynamic_pairlist):
     patch_exchange(mocker)

@@ -92,6 +92,15 @@ def test_historic_trades(mocker, default_conf, trades_history_df):
     assert len(data) == len(trades_history_df)
 
 
+def test_current_backtest_date(default_conf):
+    dp = DataProvider(default_conf, None)
+    assert dp.current_backtest_date() is None
+
+    current_time = dt_utc(2025, 1, 1, 12, 0)
+    dp._set_dataframe_max_date(current_time)
+    assert dp.current_backtest_date() == current_time
+
+
 def test_historic_ohlcv_dataformat(mocker, default_conf, ohlcv_history):
     parquetloadmock = MagicMock(return_value=ohlcv_history)
     featherloadmock = MagicMock(return_value=ohlcv_history)

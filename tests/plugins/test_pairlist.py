@@ -3,7 +3,7 @@
 import logging
 import time
 from copy import deepcopy
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, PropertyMock
 
 import pandas as pd
@@ -16,6 +16,7 @@ from freqtrade.enums import CandleType, RunMode
 from freqtrade.exceptions import OperationalException
 from freqtrade.persistence import LocalTrade, Trade
 from freqtrade.plugins.pairlist.pairlist_helpers import dynamic_expand_pairlist, expand_pairlist
+from freqtrade.plugins.pairlist.MomentumRotationPairList import MomentumRotationPairList
 from freqtrade.plugins.pairlistmanager import PairListManager
 from freqtrade.resolvers import PairListResolver
 from freqtrade.util import dt_now, dt_utc
@@ -2235,6 +2236,44 @@ def test_FullTradesFilter(mocker, default_conf_usdt, fee, caplog) -> None:
         pm.refresh_pairlist()
         assert pm.whitelist == []
         assert log_has_re(r"Whitelist with 0 pairs: \[]", caplog)
+
+
+def test_momentum_rotation_pairlist_uses_current_backtest_date_for_bucket(mocker, whitelist_conf):
+    exchange = get_patched_exchange(mocker, whitelist_conf)
+    dp = DataProvider(whitelist_conf, exchange, None)
+    pm = MagicMock()
+    pm._dataprovider = dp
+
+    pairlist = MomentumRotationPairList(
+        exchange=exchange,
+        pairlistmanager=pm,
+        config=whitelist_conf,
+        pairlistconfig={"method": "MomentumRotationPairList", "rebalance_days": 7},
+        pairlist_pos=1,
+    )
+
+    current_time = dt_utc(2025, 1, 8, 0, 0)
+    dp._set_dataframe_max_date(current_time)
+    bucket = pairlist._current_rebalance_bucket(["ETH/BTC"])
+
+    assert bucket == current_time.toordinal() // 7
+
+
+def test_momentum_rotation_pairlist_requires_lookback_plus_one_points(mocker, whitelist_conf):
+    exchange = get_patched_exchange(mocker, whitelist_conf)
+    pairlist = MomentumRotationPairList(
+        exchange=exchange,
+        pairlistmanager=MagicMock(),
+        config=whitelist_conf,
+        pairlistconfig={"method": "MomentumRotationPairList", "lookback_period": 20},
+        pairlist_pos=1,
+    )
+
+    insufficient = DataFrame({"close": np.linspace(100, 120, 20)})
+    sufficient = DataFrame({"close": np.linspace(100, 121, 21)})
+
+    assert pairlist._calculate_trend_score(insufficient) is None
+    assert pairlist._calculate_trend_score(sufficient) is not None
 
 
 @pytest.mark.parametrize(

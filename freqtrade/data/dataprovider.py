@@ -85,6 +85,12 @@ class DataProvider:
         """
         self.__slice_date = limit_date
 
+    def current_backtest_date(self) -> datetime | None:
+        """
+        Return the current backtest slice date if one is active.
+        """
+        return self.__slice_date
+
     def _set_cached_df(
         self, pair: str, timeframe: str, dataframe: DataFrame, candle_type: CandleType
     ) -> None:
