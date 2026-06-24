@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import numpy as np
 from pandas import DataFrame
 
 from freqtrade.persistence import Trade
@@ -10,7 +9,7 @@ from freqtrade.strategy import IStrategy
 from freqtrade.util.momentum_factor import weighted_regression_momentum_score
 
 
-class PureMomentumEWRebalance10d(IStrategy):
+class PureMomentumEWRebalanceBase(IStrategy):
     INTERFACE_VERSION = 3
     can_short = False
 
@@ -40,6 +39,7 @@ class PureMomentumEWRebalance10d(IStrategy):
     momentum_window = 20
     rebalance_days = 10
     portfolio_size = 5
+    enable_momentum_flip_exit = True
 
     @property
     def protections(self):
@@ -100,6 +100,8 @@ class PureMomentumEWRebalance10d(IStrategy):
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
         dataframe["exit_long"] = 0
         dataframe["exit_tag"] = None
+        if not self.enable_momentum_flip_exit:
+            return dataframe
         dataframe.loc[
             (dataframe["volume"] > 0) & (~dataframe["momentum_positive"]),
             ["exit_long", "exit_tag"],
@@ -119,3 +121,7 @@ class PureMomentumEWRebalance10d(IStrategy):
         if pair not in current_whitelist:
             return "rebalance_out"
         return None
+
+
+class PureMomentumEWRebalance10d(PureMomentumEWRebalanceBase):
+    pass
